@@ -400,7 +400,7 @@ describe('overrides of parts of the settings page', () => {
     })
     await render(settings())
     await waitFor(() => expect(byClass('my-frontend')).toHaveLength(2))
-    expect(byClass('my-frontend').map(link => [textOf(link), link.getAttribute('href')])).toEqual([['SimpleUI（在用）', '/?frontend=simple-ui'], ['我的外观', '/?frontend=look']])
+    expect(byClass('my-frontend').map(link => [textOf(link), link.getAttribute('href')])).toEqual([['SimpleUI（在用）', '/'], ['我的外观', '/']])
     expect(headings()).toEqual(['工作台外观', '版本 v0.1.0', '模块源定时同步'])
 
     await click(button('我的检查'))

@@ -150,8 +150,13 @@ are in `src/shared/types.ts`. It owns everything it shows, including the view mo
 ## Choosing a frontend
 
 - `boards serve --frontend <module-id>` sets the default of that boardd. Installing a module does not select it.
-- `?frontend=<module-id>` at the workbench root selects one for that visit; an empty value or `simple-ui` opens
-  BoardLab's own page. **设置 → 工作台外观** offers the same links.
+- **设置 → 工作台外观** switches the frontend for this browser: the choice is saved in `localStorage` and opens the
+  workbench root without `?frontend`. A saved version 1 frontend redirects itself to its page after the list is read;
+  a saved frontend that is no longer offered is forgotten; **恢复默认** removes the saved choice so the default of
+  boardd applies again.
+- `?frontend=<module-id>` at the workbench root selects one for that visit, ahead of the saved choice; an empty value
+  or `simple-ui` opens BoardLab's own page.
+- Two frontends with the same name are both offered; the module id shows under the name.
 - `GET /api/frontends` lists the frontends that can be opened and the default.
 
 BoardLab's own page is bundled under `dist/builtin/simple-ui` and needs no module, no network and no module process.

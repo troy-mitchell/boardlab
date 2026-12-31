@@ -3,7 +3,7 @@
  * entry, whose overrides it sets. Whatever fails, the page comes up as BoardLab's own, with a notice saying why.
  */
 import type { FrontendListing, FrontendsResponse } from '../../shared/types.ts'
-import { api, workbenchRoot } from '../api.ts'
+import { api, frontendChoice, workbenchRoot } from '../api.ts'
 import { takeNotice, type ActiveFrontend } from './active.ts'
 import { isFrontendDefinition } from './define.ts'
 import { setOverrides } from './overridable.tsx'
@@ -54,9 +54,9 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)) || '原因不明'
 
-/** The frontend asked for in the address: null without `?frontend`, '' for BoardLab's own page. */
+/** The frontend asked for: `?frontend` first ('' for BoardLab's own page), then the one saved in this browser, else null. */
 function asked(): string | null {
-  return new URLSearchParams(location.search).get('frontend')
+  return new URLSearchParams(location.search).get('frontend') ?? frontendChoice.get()
 }
 
 async function load(listing: FrontendListing, root: URL, options: LoaderOptions, deadline: number): Promise<Record<string, unknown>> {
@@ -83,23 +83,35 @@ export async function loadFrontend(options: LoaderOptions = {}): Promise<LoadedF
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS
   const deadline = Date.now() + timeoutMs
   const fallback = (notice: string | null): LoadedFrontend => ({ active: null, notice: kept ?? notice })
-  const wanted = asked()
-  if (wanted === '') return fallback(null)
+  const query = new URLSearchParams(location.search).get('frontend')
+  if (query === '') return fallback(null)
+  const askedFor = asked()
 
   let catalog: FrontendsResponse
   try {
     catalog = await withTimeout((options.list ?? api.frontends)(), timeoutMs)
   } catch (error) {
-    return fallback(wanted ? `无法读取外观列表，${OWN_PAGE}：${reasonOf(error)}` : null)
+    return fallback(askedFor ? `无法读取外观列表，${OWN_PAGE}：${reasonOf(error)}` : null)
+  }
+  // A saved frontend that is no longer offered is forgotten; a visit without a query opens the default again.
+  const saved = frontendChoice.get()
+  let wanted = askedFor
+  if (saved !== null && !catalog.frontends.some(frontend => frontend.id === saved)) {
+    frontendChoice.clear()
+    if (query === null) wanted = null
   }
   const id = wanted ?? catalog.default
   if (!id) return fallback(null)
   const listing = catalog.frontends.find(frontend => frontend.id === id)
   if (!listing) return fallback(`外观「${id}」没有安装、没有启用或缺少文件，${OWN_PAGE}。`)
-  // Version 1 pages open through boardd's redirect at the root; reaching this page instead is no failure.
-  if (listing.builtin || listing.version !== 2 || !listing.entry) return fallback(null)
+  if (listing.builtin) return fallback(null)
 
   const root = new URL(workbenchRoot(), document.baseURI)
+  // A version 1 frontend is a page of its own; the root redirects a visit selecting it, and the query stays a way back.
+  if (listing.version !== 2 || !listing.entry) {
+    location.replace(`${root.pathname}?frontend=${encodeURIComponent(id)}${location.hash}`)
+    return fallback(null)
+  }
   let components: Record<string, unknown>
   try {
     components = await load(listing, root, options, deadline)

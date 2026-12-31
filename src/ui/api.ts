@@ -57,6 +57,29 @@ export const identity = {
   },
 }
 
+const FRONTEND_KEY = 'boards.frontend'
+
+/** The workbench frontend this browser chose in 设置 → 工作台外观; absent means boardd's default applies. */
+export const frontendChoice = {
+  get: (): string | null => {
+    try {
+      return localStorage.getItem(FRONTEND_KEY)
+    } catch {
+      return null
+    }
+  },
+  set: (id: string) => {
+    try {
+      localStorage.setItem(FRONTEND_KEY, id)
+    } catch {}
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(FRONTEND_KEY)
+    } catch {}
+  },
+}
+
 /** The X-Boards-User header for the current identity, or no header when the browser has no usable name. */
 export function identityHeaders(): Record<string, string> {
   const user = identity.get()

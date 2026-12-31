@@ -132,6 +132,6 @@ describe('the page with a frontend', () => {
     await waitFor(() => expect(findAll(fakeDocument.body, element => element.getAttribute('data-frontend-id') !== null)).toHaveLength(2))
     const rows = findAll(fakeDocument.body, element => element.getAttribute('data-frontend-id') !== null)
       .map(row => [row.getAttribute('data-frontend-id'), textOf(row)])
-    expect(rows).toEqual([['simple-ui', 'SimpleUIBoardLab 自带切换'], ['my-look', '我的外观由模块提供正在使用']])
+    expect(rows).toEqual([['simple-ui', 'SimpleUIBoardLab 自带切换'], ['my-look', '我的外观由模块提供正在使用切换']])
   })
 })

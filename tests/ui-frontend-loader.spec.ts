@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fakeDocument, findAll, h, openPageAt, render } from './helpers/ui-dom.ts'
+import { cleanup, fakeDocument, fakeLocation, findAll, h, openPageAt, render } from './helpers/ui-dom.ts'
 import type { FrontendListing, FrontendsResponse } from '../src/shared/types.ts'
 import { StatusDot } from '../src/ui/components/Primitives.tsx'
 import { rememberNotice } from '../src/ui/frontend/active.ts'
@@ -108,6 +108,69 @@ describe('choosing the frontend', () => {
     const first = await loadFrontend(browser().loader)
     expect(first).toEqual({ active: null, notice: '外观「我的外观」已停用或卸载，已换回 BoardLab 自带的页面。' })
     expect((await loadFrontend(browser().loader)).notice).toContain('外观「gone」没有安装')
+  })
+})
+
+describe('saving the frontend in this browser', () => {
+  it('opens the frontend saved in this browser on a visit without ?frontend, and lets the query win', async () => {
+    localStorage.setItem('boards.frontend', 'my-look')
+    openPageAt('/')
+    const saved = browser({ default: 'old-page' })
+    expect((await loadFrontend(saved.loader)).active?.id).toBe('my-look')
+    expect(saved.seen.imports).toEqual(['http://boardd.test/api/modules/my-look/ui/frontend.js?v=1.0.0'])
+    expect(await overridden()).toBe(true)
+
+    setOverrides({})
+    openPageAt('/?frontend=')
+    const empty = browser()
+    expect(await loadFrontend(empty.loader)).toEqual({ active: null, notice: null })
+    expect(empty.seen.lists).toBe(0)
+    expect(await overridden()).toBe(false)
+
+    openPageAt('/?frontend=simple-ui')
+    const own = browser()
+    expect(await loadFrontend(own.loader)).toEqual({ active: null, notice: null })
+    expect(own.seen.imports).toEqual([])
+  })
+
+  it('forgets a saved frontend that is no longer offered and opens the default again', async () => {
+    localStorage.setItem('boards.frontend', 'gone')
+    openPageAt('/')
+    const withDefault = browser({ default: 'my-look' })
+    expect((await loadFrontend(withDefault.loader)).active?.id).toBe('my-look')
+    expect(localStorage.getItem('boards.frontend')).toBeNull()
+
+    localStorage.setItem('boards.frontend', 'gone')
+    openPageAt('/')
+    const noDefault = browser()
+    expect(await loadFrontend(noDefault.loader)).toEqual({ active: null, notice: null })
+    expect(localStorage.getItem('boards.frontend')).toBeNull()
+  })
+
+  it('redirects a saved version 1 frontend to its page after reading the list, keeping the hash and base path', async () => {
+    localStorage.setItem('boards.frontend', 'old-page')
+    openPageAt('/lab/')
+    fakeLocation.hash = '#settings'
+    const { seen, loader } = browser()
+    expect(await loadFrontend(loader)).toEqual({ active: null, notice: null })
+    expect(seen.lists).toBe(1)
+    expect(seen.imports).toEqual([])
+    expect(fakeLocation.replaced).toEqual(['/lab/?frontend=old-page#settings'])
+    expect(localStorage.getItem('boards.frontend')).toBe('old-page')
+  })
+
+  it('keeps ?frontend= as a way out and lets a query open another frontend instead of the saved one', async () => {
+    localStorage.setItem('boards.frontend', 'old-page')
+    openPageAt('/?frontend=')
+    const out = browser()
+    expect(await loadFrontend(out.loader)).toEqual({ active: null, notice: null })
+    expect(out.seen.lists).toBe(0)
+    expect(fakeLocation.replaced).toEqual([])
+
+    openPageAt('/?frontend=my-look')
+    const other = browser()
+    expect((await loadFrontend(other.loader)).active?.id).toBe('my-look')
+    expect(fakeLocation.replaced).toEqual([])
   })
 })
 
