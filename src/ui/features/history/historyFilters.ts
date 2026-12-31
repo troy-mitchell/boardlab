@@ -11,6 +11,11 @@ export interface HistoryFilters {
 
 export const emptyHistoryFilters: HistoryFilters = { query: '', kind: '', board: '', actor: '', failed: false }
 
+/** Same actor whatever session or origin the holder came from (`user:alex@host~opaque` → `user:alex`). */
+function actorKey(key: string): string {
+  return key.replace(/@[^@]*~[^@]*$/, '')
+}
+
 export function historyBoards(entry: HistoryEntry): string[] {
   return entry.relatedBoards ?? (entry.board ? [entry.board] : [])
 }
@@ -20,7 +25,7 @@ export function filterHistory(entries: HistoryEntry[], filters: HistoryFilters):
   return entries.filter(entry =>
     (!filters.kind || entry.kind === filters.kind)
     && (!filters.board || historyBoards(entry).includes(filters.board))
-    && (!filters.actor || entry.actorKey === filters.actor)
+    && (!filters.actor || actorKey(entry.actorKey) === actorKey(filters.actor))
     && (!filters.failed || entry.hasFailure)
     && terms.every(term => entry.searchText.includes(term)),
   )

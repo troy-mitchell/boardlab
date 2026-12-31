@@ -41,6 +41,22 @@ describe('history drill-down', () => {
     expect(filterHistory(entries, emptyHistoryFilters)).toEqual(entries)
   })
 
+  it('filters by the same person whatever session or origin the holder came from', () => {
+    const entries = buildHistoryEntries({
+      ...empty,
+      actions: [
+        action({ id: 1, actor: 'user:alex', board: 'Alpha' }),
+        action({ id: 2, actor: 'user:alex@peer~0123456789ab', board: 'Beta' }),
+        action({ id: 3, actor: 'user:sam', board: 'Beta' }),
+      ],
+    }, viewer)
+    expect(entries.some(entry => entry.actorKey === 'user:alex@peer~0123456789ab')).toBe(true)
+    const matched = filterHistory(entries, { ...emptyHistoryFilters, actor: 'user:alex@peer~0123456789ab' })
+    expect([...new Set(matched.flatMap(historyBoards))].sort()).toEqual(['Alpha', 'Beta'])
+    expect(matched.every(entry => entry.actorKey === 'user:alex@~' || entry.actorKey === 'user:alex@peer~0123456789ab')).toBe(true)
+    expect(filterHistory(entries, { ...emptyHistoryFilters, actor: 'user:alex' }).length).toBe(matched.length)
+  })
+
   it('finds grouped operations and scans under every associated board', () => {
     const entries = buildHistoryEntries({
       ...empty,
